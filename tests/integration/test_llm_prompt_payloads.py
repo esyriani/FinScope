@@ -46,6 +46,7 @@ def test_build_llm_prompt_includes_transaction_kind_and_bank_context():
     assert transaction["amount_magnitude"] == "large"
     assert "description" not in transaction
     assert "date" not in transaction
+    assert "tx_date" not in transaction
     assert "amount" not in transaction
     assert "Bank statement context" in system_prompt
     assert "FAC" in system_prompt
@@ -244,6 +245,7 @@ def test_build_llm_prompt_minimizes_evidence_and_keeps_compact_candidate_taxonom
     }
     assert "description" not in transaction
     assert "date" not in transaction
+    assert "tx_date" not in transaction
     assert "amount" not in transaction
     assert "account_id" not in transaction
     assert "account_name" not in transaction

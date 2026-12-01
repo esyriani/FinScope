@@ -16,6 +16,11 @@ import pytest
 from sqlalchemy import create_engine, func, insert, select, text
 from sqlalchemy.engine import URL, Engine, make_url
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from tests.support.concurrency import (
+    assert_competing_owner_changes,
+    assert_competing_reimbursement_allocations,
+    assert_competing_statement_claims,
+)
 from tests.support.database import TestDataFactory
 
 from finance_app.background import repository as background_repository
@@ -64,6 +69,27 @@ from finance_app.modules.transactions.importer import filter_new_transactions
 MYSQL_TEST_URL_ENV = "FINSCOPE_TEST_MYSQL_URL"
 MYSQL_DIALECTS = {"mariadb", "mysql"}
 pytestmark = [pytest.mark.optional, pytest.mark.mysql, pytest.mark.db]
+
+
+@pytest.mark.parametrize("operation", ["bootstrap", "handoff"])
+def test_live_mysql_owner_changes_preserve_single_authorized_winner(mysql_engine, operation):
+    """MySQL serializes competing owner changes without accepting a stale owner actor."""
+    connection_module.init_core_db(mysql_engine)
+    assert_competing_owner_changes(mysql_engine, operation)
+
+
+@pytest.mark.parametrize("operation", ["duplicate", "replacement"])
+def test_live_mysql_statement_claims_preserve_winning_attempt(mysql_engine, operation):
+    """MySQL import claims recheck status and token after an independent writer commits."""
+    connection_module.init_core_db(mysql_engine)
+    assert_competing_statement_claims(mysql_engine, operation)
+
+
+@pytest.mark.parametrize("shared_balance", ["reimbursement", "expense"])
+def test_live_mysql_allocation_writers_serialize_shared_balances(mysql_engine, shared_balance):
+    """MySQL row locks serialize independent writers before either allocation balance is read."""
+    connection_module.init_core_db(mysql_engine)
+    assert_competing_reimbursement_allocations(mysql_engine, shared_balance)
 
 
 def mysql_test_url() -> URL:

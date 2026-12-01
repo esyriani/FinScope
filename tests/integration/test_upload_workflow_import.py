@@ -502,7 +502,13 @@ def test_import_statement_job_records_failed_statement_status(core_conn, monkeyp
 
 
 def test_import_statement_job_rolls_back_inserted_rows_when_finalization_fails(core_conn, monkeypatch):
-    """Verify import rows and final statement state commit atomically."""
+    """Verify failed finalization rolls back imported rows and records a retryable failure.
+
+    Rationale:
+        The counter fails after row import, so retaining those rows would make
+        a retry encounter orphaned partial work. Failure status is recorded
+        separately after the import transaction rolls back.
+    """
     account_id, statement_id = create_statement(core_conn, "finalize-failed.csv")
     monkeypatch.setattr(
         upload_workflow,

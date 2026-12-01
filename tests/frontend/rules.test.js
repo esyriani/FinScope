@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createDom, dispatch, flushAsync, loadScript } from "./support/dom.js";
+import { createDom, dispatch, flushAsync, loadScript, stubBootstrapModals } from "./support/dom.js";
 
 describe("rule preview runtime behavior", () => {
     afterEach(() => {
@@ -112,4 +112,66 @@ describe("rule preview runtime behavior", () => {
 
         dom.window.close();
     });
+});
+
+describe("confirmed rule table actions", () => {
+    it.each([true, false])(
+        "handles confirmed deletion with server success=%s without leaving the filtered list",
+        async (ok) => {
+            const dom = createDom(
+                `
+            <p class="d-none" data-rules-ajax-status></p>
+            <table data-rules-table><tbody><tr data-rule-row="7"><td>Metro</td></tr></tbody></table>
+            <div id="edit-rule-7"></div>
+            <div id="delete-rule-7" class="modal show">
+                <p>Preview: 2 transactions affected.</p>
+                <form action="/rules/7/delete" data-rule-table-action>
+                    <input name="confirm_preview" value="1" type="hidden">
+                    <button type="submit">Confirm deletion</button>
+                </form>
+            </div>
+        `,
+                { url: "http://localhost/rules?keyword=Metro&page=2" }
+            );
+            const { document } = dom.window;
+            stubBootstrapModals(dom);
+            dom.window.fetch = vi.fn(async () => ({
+                ok,
+                json: async () => ({
+                    ok,
+                    action: "delete",
+                    rule_id: 7,
+                    message: ok ? "Rule deleted." : "Preview expired.",
+                }),
+            }));
+            loadScript(dom, "core.js");
+            loadScript(dom, "rules.js");
+            dom.window.financeApp.runInitializers(document);
+            expect(dom.window.fetch).not.toHaveBeenCalled();
+            document.querySelector("button[type=submit]").click();
+            await flushAsync();
+            expect(dom.window.fetch).toHaveBeenCalledOnce();
+            const [url, request] = dom.window.fetch.mock.calls[0];
+            expect(url).toBe("http://localhost/rules/7/delete");
+            expect(request.method).toBe("POST");
+            expect(request.headers["X-CSRF-Token"]).toBe("test-csrf");
+            expect(request.body.get("confirm_preview")).toBe("1");
+            expect(dom.window.location.href).toBe("http://localhost/rules?keyword=Metro&page=2");
+            if (ok) {
+                expect(document.querySelector("[data-rule-row]")).toBeNull();
+                expect(document.getElementById("edit-rule-7")).toBeNull();
+                expect(document.getElementById("delete-rule-7")).toBeNull();
+                expect(document.querySelector("[data-rules-ajax-status]").textContent).toBe("Rule deleted.");
+            } else {
+                expect(document.querySelector("[data-rule-row]")).not.toBeNull();
+                expect(document.querySelector(".modal").classList.contains("show")).toBe(true);
+                expect(document.querySelector("button[type=submit]").disabled).toBe(false);
+                expect(document.querySelector("[data-rules-ajax-status]").classList.contains("alert-danger")).toBe(
+                    true
+                );
+                expect(document.querySelector("[data-rules-ajax-status]").textContent).toBe("Preview expired.");
+            }
+            dom.window.close();
+        }
+    );
 });

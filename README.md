@@ -19,7 +19,7 @@ It is built with Flask, SQLAlchemy Core, SQLite or MySQL, Bootstrap, ECharts, Ji
 
 ![FinScope splash screen](docs/img/splash.png)
 
-[Quick start](#quick-start) | [Features](#key-features) | [Screenshots](#screenshots) | [Docs](#documentation) | [Testing](#testing) | [License](#license)
+[Quick start](#quick-start) | [Features](#key-features) | [Docs](#documentation) | [Testing](#testing) | [License](#license)
 
 ## Key features
 
@@ -77,6 +77,7 @@ Development uses Python 3.10+ and Node.js 20+ with npm. See [Developer guide](do
 - [Architecture](docs/architecture.md): module structure, layering expectations, and runtime boundaries.
 - [Database](docs/database.md): SQLite/MySQL backend behavior, schema responsibilities, and generated schema artifacts.
 - [Testing](docs/testing.md): pytest markers, suite layout, quality commands, and recommended execution patterns.
+- [Functional test coverage](docs/test-coverage.md): verified feature behaviors, business rules, coverage gaps, and validation limits.
 - [Processing activity](docs/background-jobs.md): queued workflows, processing state lifecycle, cancellation, and undo behavior.
 - [Authentication and authorization](docs/authentication.md): owner bootstrap, roles, password handling, settings permissions, and deployment notes.
 

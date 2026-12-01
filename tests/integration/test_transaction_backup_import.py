@@ -645,7 +645,13 @@ def test_backup_import_restores_split_reimbursements(core_conn, data_factory, ex
 
 
 def test_backup_import_rolls_back_rows_references_and_account_updates(core_conn):
-    """A late allocation validation failure rolls back the entire restore."""
+    """A late allocation validation failure rolls back the entire restore.
+
+    Rationale:
+        The 60.00 link exceeds both a 50.00 expense and a 40.00 credit, after
+        account and reference creation has begun. Atomic restore must undo
+        those supporting writes as well as the ledger rows.
+    """
     account_id = insert_account(core_conn, name="Rollback card")
     link = {"expense_fingerprint": "rollback-expense", "amount": "60.00"}
     csv_text = backup_csv(
@@ -689,7 +695,14 @@ def test_backup_import_rolls_back_rows_references_and_account_updates(core_conn)
 
 
 def test_backup_database_failure_rolls_back_and_sanitizes_persisted_history(core_conn, data_factory, monkeypatch):
-    """A database failure after ledger/tag writes exposes no uploaded values in job history."""
+    """A database failure rolls back the restore and exposes no uploaded values in job history.
+
+    Dependencies:
+        The injected database error deliberately contains synthetic private
+        description, amount and tag values after real writes. Persisted job
+        history must retain a useful generic failure without those values,
+        while account changes and newly created references roll back.
+    """
     account_id = data_factory.account(name="Existing backup account")
     original_restore_tags = backup_workflow.repository.restore_backup_tags
 

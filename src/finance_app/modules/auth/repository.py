@@ -44,6 +44,20 @@ def get_user_by_id(conn: Any, user_id: object) -> dict[str, Any] | None:
     return conn.execute(select(*USER_COLUMNS).where(users_table.c.id == user_id)).mappings().fetchone()
 
 
+def get_users_for_ownership_handoff(conn: Any, current_owner_id: int, target_user_id: int) -> dict[int, Any]:
+    """Lock both participants and return current rows in the caller's write transaction.
+
+    No-op updates acquire SQLite's write lock and MySQL row locks in stable id
+    order. The locking read also avoids an earlier MySQL repeatable-read snapshot
+    when the request has already loaded authentication or runtime settings.
+    """
+    user_ids = sorted({current_owner_id, target_user_id})
+    for user_id in user_ids:
+        conn.execute(update(users_table).where(users_table.c.id == user_id).values(id=users_table.c.id))
+    rows = conn.execute(select(*USER_COLUMNS).where(users_table.c.id.in_(user_ids)).with_for_update()).mappings()
+    return {row["id"]: row for row in rows}
+
+
 def get_user_by_username(conn: Any, username: object) -> dict[str, Any] | None:
     """Return one user by case-insensitive username, or ``None`` when absent."""
     normalized = normalize_username_key(username)
@@ -160,18 +174,6 @@ def update_user_role(conn: Any, user_id: object, role: str, now: datetime) -> in
     """Update one user's role and return the affected row count."""
     return conn.execute(
         update(users_table).where(users_table.c.id == user_id).values(role=role, updated_at=now)
-    ).rowcount
-
-
-def update_owner_roles_except(conn: Any, preserved_user_id: object, role: str, now: datetime) -> int:
-    """Update all owner rows except the preserved user to the given role."""
-    return conn.execute(
-        update(users_table)
-        .where(
-            users_table.c.role == USER_ROLE_OWNER,
-            users_table.c.id != preserved_user_id,
-        )
-        .values(role=role, updated_at=now)
     ).rowcount
 
 

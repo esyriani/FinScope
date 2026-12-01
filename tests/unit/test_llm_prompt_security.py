@@ -59,8 +59,29 @@ def test_sanitize_llm_reason_filters_prompt_leakage():
     assert review.sanitized is True
 
 
-def test_validate_llm_messages_security_blocks_sensitive_prompt_keys():
-    """Verify final prompt validation rejects privacy-sensitive fields."""
+@pytest.mark.parametrize(
+    "private_field",
+    [
+        "account_id",
+        "account_name",
+        "account_type",
+        "amount",
+        "date",
+        "full_description",
+        "raw_description",
+        "similar_transaction_examples",
+        "tx_date",
+    ],
+)
+@pytest.mark.parametrize("location", ["transaction", "nested-evidence"])
+def test_validate_llm_messages_security_blocks_sensitive_prompt_keys(private_field, location):
+    """Reject private transaction fields even when buried in nested evidence lists."""
+    private_data = {private_field: "PRIVATE_VALUE"}
+    transaction = {"request_id": "0"}
+    if location == "transaction":
+        transaction.update(private_data)
+    else:
+        transaction["evidence_summary"] = {"similar_transactions": {"examples": [private_data]}}
     messages = [
         {
             "role": "system",
@@ -72,13 +93,13 @@ def test_validate_llm_messages_security_blocks_sensitive_prompt_keys():
                 {
                     "security": {"prompt_security_version": LLM_PROMPT_SECURITY_VERSION},
                     "taxonomy": {"categories": [], "tags": []},
-                    "transactions": [{"request_id": "0", "account_name": "TD Visa"}],
+                    "transactions": [transaction],
                 }
             ),
         },
     ]
 
-    assert validate_llm_messages_security(messages) == ("disallowed_prompt_key:account_name",)
+    assert validate_llm_messages_security(messages) == (f"disallowed_prompt_key:{private_field}",)
 
 
 @pytest.mark.parametrize(

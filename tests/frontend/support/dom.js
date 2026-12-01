@@ -72,6 +72,34 @@ export function loadScript(dom, scriptName) {
     dom.window.eval(`${source}\n//# sourceURL=${scriptName}`);
 }
 
+export function loadBootstrap(dom) {
+    loadScript(dom, "../vendor/bootstrap/5.3.3/js/bootstrap.bundle.min.js");
+}
+
+export function stubBootstrapModals(dom) {
+    const instances = new Map();
+    dom.window.bootstrap = {
+        Modal: {
+            getOrCreateInstance(element) {
+                if (!instances.has(element)) {
+                    instances.set(element, {
+                        show: vi.fn(() => {
+                            element.classList.add("show");
+                            dom.window.queueMicrotask(() => dispatch(dom.window, element, "shown.bs.modal"));
+                        }),
+                        hide: vi.fn(() => {
+                            element.classList.remove("show");
+                            dom.window.queueMicrotask(() => dispatch(dom.window, element, "hidden.bs.modal"));
+                        }),
+                    });
+                }
+                return instances.get(element);
+            },
+        },
+    };
+    return instances;
+}
+
 export function dispatch(window, element, type, options = {}) {
     element.dispatchEvent(
         new window.Event(type, {

@@ -11,6 +11,17 @@ function setupCalendarDayModal(root = document) {
     }
 
     const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+    if (modalElement.dataset.calendarFocusReady !== "true") {
+        modalElement.dataset.calendarFocusReady = "true";
+        let trigger = null;
+        modalElement.addEventListener("show.bs.modal", (event) => {
+            trigger = event.relatedTarget;
+        });
+        modalElement.addEventListener("hidden.bs.modal", () => {
+            if (trigger?.isConnected) trigger.focus();
+            trigger = null;
+        });
+    }
     const title = modalElement.querySelector("#calendar-day-modal-title");
     const summary = modalElement.querySelector("[data-calendar-modal-summary]");
     const empty = modalElement.querySelector("[data-calendar-modal-empty]");
@@ -62,7 +73,7 @@ function setupCalendarDayModal(root = document) {
         return row;
     }
 
-    function openDay(date) {
+    function openDay(date, trigger) {
         const day = calendarData[date];
         if (!day) return;
 
@@ -79,13 +90,13 @@ function setupCalendarDayModal(root = document) {
         table.classList.toggle("d-none", transactions.length === 0);
         transactionBody.replaceChildren(...transactions.map(transactionRow));
 
-        modal.show();
+        modal.show(trigger);
     }
 
     root.querySelectorAll("[data-calendar-day-open]").forEach((button) => {
         if (button.dataset.calendarDayOpenReady === "true") return;
         button.dataset.calendarDayOpenReady = "true";
-        button.addEventListener("click", () => openDay(button.dataset.calendarDayOpen));
+        button.addEventListener("click", () => openDay(button.dataset.calendarDayOpen, button));
     });
 
     root.querySelectorAll("[data-calendar-day]").forEach((day) => {
@@ -93,7 +104,7 @@ function setupCalendarDayModal(root = document) {
         day.dataset.calendarDayReady = "true";
         day.addEventListener("dblclick", (event) => {
             if (event.target.closest("a, button")) return;
-            openDay(day.dataset.calendarDay);
+            openDay(day.dataset.calendarDay, day.querySelector("[data-calendar-day-open]"));
         });
     });
 }

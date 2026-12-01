@@ -6,6 +6,7 @@ avoid network calls and focus on parsing, error handling, and log sanitization.
 
 import json
 import logging
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +14,7 @@ from tests.support.llm import (
     openai_error_response,
     openai_invalid_json_response,
     openai_json_response,
+    unknown_transaction,
 )
 
 from finance_app.modules.categories import llm
@@ -87,6 +89,108 @@ def test_request_llm_categories_handles_invalid_json():
         )
         == []
     )
+
+
+def test_request_llm_categories_sends_only_minimized_transaction_context():
+    """Keep raw financial details out of the actual provider messages while retaining coarse hints.
+
+    Dependencies:
+        The shared fake captures the final chat completion request after real
+        prompt construction and validation. Synthetic private values must not
+        appear anywhere in either message, including nested evidence.
+    """
+    transaction = unknown_transaction("PRIVATE RAW DESCRIPTION 475831", "METRO", Decimal("4321.09"))
+    transaction.update(
+        id=986051,
+        tx_date="2026-11-17",
+        account_id=750391,
+        account_name="PRIVATE ACCOUNT 864203",
+        account_type="credit_card",
+        transaction_kind="expense",
+        rule_evidence={
+            "rule_id": 496317,
+            "category": "Food",
+            "tags": ["Tax"],
+            "confidence": 0.88,
+        },
+        historical_evidence={
+            "category": "Food",
+            "tags": ["Tax"],
+            "confidence": 0.84,
+            "examples": [
+                {
+                    "transaction_id": 963718,
+                    "description": "PRIVATE HISTORICAL DESCRIPTION 580462",
+                    "amount": Decimal("8765.43"),
+                    "tx_date": "2026-10-09",
+                    "account_name": "PRIVATE HISTORICAL ACCOUNT 174635",
+                }
+            ],
+        },
+        llm_request_id="0",
+    )
+    fake_client = openai_json_response({"results": []})
+
+    results = llm.request_llm_categories(
+        [transaction],
+        [],
+        ["UNKNOWN", "Food"],
+        ["Tax"],
+        [
+            {"id": 1, "name": "UNKNOWN", "description": "", "instruction": ""},
+            {"id": 2, "name": "Food", "description": "Food purchases", "instruction": ""},
+        ],
+        [{"id": 1, "name": "Tax", "description": "Tax records", "instruction": ""}],
+        "gpt-test",
+        0.9,
+        0.6,
+        client_factory=fake_client,
+        api_key="sk-test",
+    )
+
+    assert results == []
+    assert len(fake_client.created_calls) == 1
+    messages = fake_client.created_calls[0]["messages"]
+    assert [message["role"] for message in messages] == ["system", "user"]
+    payload = json.loads(messages[1]["content"])
+    assert len(payload["transactions"]) == 1
+    outgoing = payload["transactions"][0]
+    assert set(outgoing) == {
+        "request_id",
+        "merchant_key",
+        "amount_direction",
+        "amount_magnitude",
+        "transaction_kind",
+        "evidence_summary",
+        "candidate_taxonomy",
+        "metadata",
+    }
+    assert outgoing["request_id"] == "0"
+    assert outgoing["merchant_key"] == "METRO"
+    assert outgoing["amount_direction"] == "debit"
+    assert outgoing["amount_magnitude"] == "very_large"
+    assert outgoing["transaction_kind"] == "expense"
+    assert outgoing["evidence_summary"] == {
+        "best_matching_rule": {"category": "Food", "tags": ["Tax"], "confidence": 0.88},
+        "similar_transactions": {"category": "Food", "tags": ["Tax"], "confidence": 0.84},
+    }
+    serialized_messages = json.dumps(messages)
+    for private_value in (
+        "PRIVATE RAW DESCRIPTION 475831",
+        "4321.09",
+        "986051",
+        "2026-11-17",
+        "750391",
+        "PRIVATE ACCOUNT 864203",
+        "credit_card",
+        "496317",
+        "963718",
+        "PRIVATE HISTORICAL DESCRIPTION 580462",
+        "8765.43",
+        "2026-10-09",
+        "PRIVATE HISTORICAL ACCOUNT 174635",
+    ):
+        assert private_value not in serialized_messages, private_value
 
 
 def test_request_llm_categories_retries_when_model_rejects_temperature():

@@ -322,7 +322,18 @@ def test_categorize_statement_unknown_transactions_job_updates_rows_and_tags(app
 
 
 def test_categorize_unknown_transaction_rows_requests_ai_outside_database_transaction(app, core_conn, monkeypatch):
-    """Verify the provider request runs between short database phases."""
+    """Verify the provider request runs between short database phases.
+
+    Rationale:
+        Provider latency must not hold an application write transaction open.
+        Prepare gathers evidence, the request runs outside those transactions,
+        and apply persists the accepted response in a new short transaction.
+
+    Dependencies:
+        A deterministic request fake observes tracked logical application
+        transaction scopes. This does not measure a real provider or backend
+        lock duration.
+    """
     del app
     account_id, statement_id = create_account_statement(core_conn, "llm-transaction-boundary.csv")
     core_conn.execute(

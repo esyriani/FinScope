@@ -43,6 +43,10 @@ timestamps, progress counters, sanitized log entries, cancellation request flag,
 and optional undo outcome in the database. Live execution details such as
 futures and undo callables remain in memory.
 
+Submission persists the initial queued history before handing work to the
+executor. This ordering prevents an older submission snapshot from overwriting
+a worker's running or completed history.
+
 Running processing can only stop cooperatively. AI categorization checks for cancel
 requests between batches and records a cancelled result after the active batch
 finishes.

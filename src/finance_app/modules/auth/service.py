@@ -307,11 +307,20 @@ def hand_off_ownership(
     The current owner is demoted to viewer in the same transaction so the
     database never persists two long-lived owner accounts. The target must
     already be active because ownership should not be handed to an account that
-    cannot immediately sign in and manage access.
+    cannot immediately sign in and manage access. Both participant rows are
+    locked before validating their current roles and active flags.
     """
+    try:
+        parsed_owner_id = int(str(current_owner_id))
+        parsed_target_id = int(str(target_user_id))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("User not found.") from exc
     with db_core_transaction() as conn:
-        current_owner = require_user(conn, current_owner_id)
-        target = require_user(conn, target_user_id)
+        participants = repository.get_users_for_ownership_handoff(conn, parsed_owner_id, parsed_target_id)
+        current_owner = participants.get(parsed_owner_id)
+        target = participants.get(parsed_target_id)
+        if current_owner is None or target is None:
+            raise ValueError("User not found.")
         if current_owner["role"] != USER_ROLE_OWNER or not current_owner["is_active"]:
             raise ValueError("Only the active owner can hand off ownership.")
         if target["id"] == current_owner["id"]:
@@ -322,7 +331,7 @@ def hand_off_ownership(
             raise ValueError("Ownership can only be handed off to an active user.")
 
         now = utc_now()
-        repository.update_owner_roles_except(conn, target["id"], USER_ROLE_VIEWER, now)
+        repository.update_user_role(conn, current_owner["id"], USER_ROLE_VIEWER, now)
         repository.update_user_role(conn, target["id"], USER_ROLE_OWNER, now)
         audit_actor_id, audit_actor_name = actor_identity(actor)
         repository.insert_audit_event(

@@ -9,7 +9,7 @@ from tests.support.jobs import CapturingExecutor, RejectingExecutor
 
 from finance_app.background import repository as job_repository
 from finance_app.background import runner
-from finance_app.database.engine import db_core_transaction
+from finance_app.database.engine import db_core_connection, db_core_transaction
 from finance_app.database.tables import background_job_events, background_jobs
 
 
@@ -60,6 +60,40 @@ def test_runner_persists_completed_job_history(app, monkeypatch):
         runner.undo_background_job(job_id)
     assert undo_calls == []
     assert runner.get_background_job(job_id)["status"] == "completed"
+
+
+def test_runner_persists_queued_history_before_executor_starts(app, monkeypatch):
+    """Persist queued history before execution can publish running or completed state.
+
+    Rationale:
+        Saving a submission snapshot after starting a real worker can overwrite
+        its newer completion. The executor observes the durable queued row at
+        admission, making the required ordering deterministic.
+    """
+    del app
+
+    class HistoryCheckingExecutor(CapturingExecutor):
+        """Check durable admission state before capturing the worker call."""
+
+        def submit(self, func, job_id, *args, **kwargs):
+            """Require the initial queued row before the executor sees work."""
+            with db_core_connection() as conn:
+                assert job_repository.get_job(conn, job_id)["status"] == "queued"
+            return super().submit(func, job_id, *args, **kwargs)
+
+    executor = HistoryCheckingExecutor()
+    monkeypatch.setattr(runner, "_executor", executor)
+    monkeypatch.setattr(runner, "_job_history_enabled", True)
+    clear_runner_state()
+
+    job_id = runner.submit_background_job("Ordered history", lambda: "completed result")
+    assert len(executor.submissions) == 1
+    func, args, kwargs = executor.submissions[0]
+    func(*args, **kwargs)
+    clear_runner_state()
+
+    assert runner.get_background_job(job_id)["status"] == "completed"
+    assert runner.get_background_job(job_id)["result"] == "completed result"
 
 
 def test_runner_persists_failed_job_when_executor_rejects(app, monkeypatch):

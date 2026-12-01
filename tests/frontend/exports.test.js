@@ -7,7 +7,7 @@ describe("table export runtime behavior", () => {
         vi.restoreAllMocks();
     });
 
-    it("exports displayed rows and neutralizes spreadsheet formula prefixes", async () => {
+    it("exports displayed rows and neutralizes a leading equals sign in merchant text", async () => {
         const dom = createDom(`
             <section class="card">
                 <h5 class="section-title">Transactions</h5>

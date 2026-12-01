@@ -15,6 +15,11 @@ When the configured database has no active owner, FinScope redirects application
 
 Only one owner account is supported in a FinScope database. The user-management routes prevent deactivating or directly demoting the owner, and the database enforces the single-owner role invariant. Ownership can only be handed off from the Users page to another active user through a confirmation modal; the previous owner becomes a viewer.
 
+Handoff locks both users before checking their current roles and active flags.
+When competing requests come from the same owner, the first committed handoff
+wins; a request still relying on the former owner's role is rejected without
+changing the winning owner or adding another handoff audit event.
+
 ## Roles
 
 Owner:

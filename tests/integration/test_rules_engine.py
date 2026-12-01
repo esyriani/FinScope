@@ -345,7 +345,13 @@ def test_apply_all_rules_job_and_undo_restore_previous_values(app, core_conn):
 
 
 def test_apply_all_rules_job_rolls_back_when_late_tag_write_fails(app, core_conn, monkeypatch):
-    """Verify all-rule jobs do not persist partial category updates on failure."""
+    """Verify all-rule jobs do not persist partial category updates on failure.
+
+    Dependencies:
+        The real database writes the category before an injected tag-writer
+        failure. Category, source, rule attribution and tags must roll back
+        together so the failed operation leaves no partial classification.
+    """
     metro_id = insert_rule_engine_transaction(core_conn, "Metro Grocery", 20.00, "job-rollback")
     insert_rule(core_conn, "METRO", "Food", tags=["Tax"])
 
@@ -367,7 +373,12 @@ def test_apply_all_rules_job_rolls_back_when_late_tag_write_fails(app, core_conn
 
 
 def test_undo_apply_all_rules_job_skips_transactions_changed_after_job(app, core_conn):
-    """Verify undo does not overwrite transactions edited after rule application."""
+    """Verify undo does not overwrite transactions edited after rule application.
+
+    Rationale:
+        Undo is conditional on the saved post-application snapshot. A later
+        user edit takes precedence over restoring the earlier UNKNOWN state.
+    """
     metro_id = insert_rule_engine_transaction(core_conn, "Metro Grocery", 20.00, "job-skip")
     insert_rule(core_conn, "METRO", "Food")
     undo_state = {}

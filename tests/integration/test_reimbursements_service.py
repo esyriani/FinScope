@@ -193,7 +193,15 @@ def test_reimbursement_allocation_rejects_same_transaction_id_before_lookup(core
 
 
 def test_reimbursable_expense_completion_completes_and_resumes_pending_balance(core_conn, data_factory):
-    """Verify policy-limited reimbursement expenses can be completed and resumed."""
+    """Verify policy-limited reimbursement expenses can be completed and resumed.
+
+    Rationale:
+        A 1000.00 expense with 900.00 allocated may be fully settled under an
+        employer's policy. Completion removes its remaining 100.00 from
+        follow-up without requiring a fictitious reimbursement allocation.
+        This scenario checks monitoring state; reporting offsets are tested
+        separately in test_reporting_expressions.py.
+    """
     expense_id = expense_transaction(data_factory, amount="1000.00")
     reimbursement_id = reimbursement_transaction(data_factory, amount="-900.00")
     create_reimbursement_allocation(reimbursement_id, expense_id, Decimal("900.00"), conn=core_conn)

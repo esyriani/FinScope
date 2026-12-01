@@ -6,6 +6,14 @@ collects tests only from [tests/](../tests/), skips coverage by default for
 speed, excludes `optional` tests, and treats warnings as errors.
 An autouse network guard blocks socket connections in every test; external
 integrations such as LLM providers must be exercised through injected fakes.
+The optional MySQL lane deliberately permits connections to its disposable
+database server.
+
+See [Writing and documenting tests](../tests/README.md) for naming, templates,
+fixtures, assertions, and test-layer selection. [Functional test coverage](test-coverage.md)
+maps features and business rules to assertions and records known gaps. Line and
+branch coverage, mutation results, and live AI accuracy measure different
+properties; none substitutes for that behavior-level evidence.
 
 ## Run the suite
 
@@ -295,8 +303,8 @@ Markdown reports beside the oracle workbook unless output paths are provided.
 
 ### Rule-engine mutation experiment
 
-FinScope includes a first on-demand Cosmic Ray mutation-testing experiment for
-the deterministic rule-based categorization engine. It mutates only
+FinScope includes on-demand Cosmic Ray profiles for selected domain and workflow
+boundaries. The original rule-engine experiment mutates only
 [src/finance_app/modules/rules/engine.py](../src/finance_app/modules/rules/engine.py)
 and runs the existing rule-engine focused tests from
 [tests/mutation/cosmic-ray-rules-engine.toml](../tests/mutation/cosmic-ray-rules-engine.toml). This campaign
@@ -369,7 +377,7 @@ python tools/cosmic_ray_summary.py runtime/mutation/rules-engine-dump.jsonl
 
 </details>
 
-### Session feature mutation profiles
+### Focused feature mutation profiles
 
 The focused profiles `transaction-backup`, `transaction-approval`, and
 `dashboard-scope` cover backup CSV restoration and duplicate handling,
@@ -382,6 +390,14 @@ use two pytest-xdist workers. Baseline tests can be run without mutation:
 .\.venv\Scripts\python.exe -B tools/cosmic_ray_profile_tests.py transaction-approval --workers 2
 .\.venv\Scripts\python.exe -B tools/cosmic_ray_profile_tests.py dashboard-scope --workers 2
 ```
+
+Additional configurations select financial reporting, analytics, reimbursement,
+review, categorization, import, normalization, and statistical tests. Consult
+[tests/mutation/](../tests/mutation/) and the profile registry in
+[tools/cosmic_ray_profile_tests.py](../tools/cosmic_ray_profile_tests.py) for the
+current targets and exact selections. These configurations are not collected
+pytest cases; the `mutation` marker remains reserved for a future optional
+pytest-backed lane.
 
 Run Cosmic Ray only in an isolated source copy with the development virtualenv
 on `PATH`, not in the checkout serving a running FinScope instance. Include
@@ -502,6 +518,45 @@ browser JavaScript and the frontend tests; Stylelint checks first-party CSS; and
 Vitest runs jsdom browser-behavior tests for selected static assets. Vendored
 browser libraries are excluded.
 
+## Browser acceptance checks
+
+These targeted Level 3 checks complement jsdom and Flask-client tests. Use a
+disposable database, a synthetic owner/account, and synthetic transactions only.
+Keep the real Bootstrap assets. Inject a deterministic AI request fake and block
+outbound provider connections; do not use a real API key. Record the browser,
+viewport, language, theme, observations, and unresolved findings for each run.
+
+| Scenario | Procedure | Expected outcome |
+|---|---|---|
+| Calendar day details and keyboard focus | Seed two transactions on one day and none on the next. Focus the populated day's Review button, press Enter, inspect the rows, press Escape, repeat with Close, then open the empty day. | The dialog contains only the selected day's rows and totals. Both dismissals restore focus to the trigger after Bootstrap finishes closing. The empty day shows no stale rows. |
+| Transaction action dropdown | Open More actions on a synthetic transaction, close it and reopen it. Check the browser console. | The menu opens and closes, retains its accessible label, and produces no Bootstrap multiple-instance error. |
+| Recurring decisions and persistence | Seed at least four prior monthly occurrences and a current occurrence. Include the pattern using All confidence. Open Details with Enter, confirm, edit the typical amount, save, reload, and reopen Details. | The decision and amount update in the modal and survive reload. The confirm control reflects the saved decision. |
+| Rule impact and explicit application | Seed an unknown transaction matching a manual rule. Choose Preview applying rule, inspect old/new category and affected count, then Apply rule and inspect Transactions. | Preview shows the intended affected row without changing its current category. Application changes that row and returns to Rules. |
+| AI estimate, suggestion and apply once | On a synthetic transaction with a different existing category, choose Suggest category. Wait for Review AI usage, choose Run AI against the fake, inspect the suggestion, then Apply once. | Confirmation is disabled while estimating. The suggestion dialog opens after confirmation and the original row remains unchanged until Apply once. Only the selected row changes; other occurrences retain their category. |
+
+The 2026-12-01 check used the Codex in-app Chromium browser at its default
+approximately 756 px content width, English, dark theme, a temporary SQLite
+database, and a fake Food suggestion at 96% AI confidence. Calendar keyboard
+opening, modal focus acquisition and populated-day rows passed; recurring
+confirmation/edit/reload, rule preview/apply, and AI estimate/suggestion/apply-once
+also passed. Empty-day clearing is covered by the dedicated jsdom scenario; it
+was not repeated in this browser run.
+
+The follow-up check on the same date used the same synthetic database and a
+desktop viewport (approximately 1265 px wide). Calendar details now restore focus
+to the originating day button after either Escape or Close completes. More
+actions opens without the prior Bootstrap multiple-instance error. The toggle
+retains its accessible label and native title; it no longer owns a competing
+Bootstrap tooltip instance. These two findings are resolved, with regression tests
+using the actual bundled Bootstrap in jsdom. Assertions for both regressions
+failed before their fixes and pass afterward. Browser focus checks wait for the
+complete dismissal transition before checking the returned focus.
+
+This is a targeted acceptance run, not an automated browser suite or a complete
+accessibility assessment. Screen readers, other viewport sizes, French text fit,
+light theme, native file selection/downloads, PNG quality, and spreadsheet opening
+still require dedicated checks.
+
 ## Markers
 
 - `unit`: isolated helper, parser, presenter, and domain tests.
@@ -517,6 +572,15 @@ browser libraries are excluded.
 - `db`: tests using the database fixture.
 - `flask`: tests using Flask app, request context, or test client.
 
+Layer and fixture-related markers are assigned by
+[tests/conftest.py](../tests/conftest.py); do not add parallel documentation-only
+scenario markers. These classifications describe different dimensions: unit and
+integration indicate scope; route and frontend indicate boundaries; smoke is a
+cross-layer workflow selection; optional is execution policy; mutation evaluates
+the suite's effectiveness. Frontend tests run separately through Vitest rather
+than a pytest marker. Smoke workflows use Flask clients, and jsdom simulates
+selected browser behavior; neither is a real-browser E2E suite.
+
 ## Layout
 
 - [tests/unit/](../tests/unit/)
@@ -525,28 +589,10 @@ browser libraries are excluded.
 - [tests/smoke/](../tests/smoke/)
 - [tests/optional/](../tests/optional/)
 - [tests/frontend/](../tests/frontend/)
+- [tests/mutation/](../tests/mutation/)
 - [tests/support/](../tests/support/)
 
-Prefer the smallest useful test layer. Use smoke tests for critical cross-layer workflows, not for behavior already covered cleanly by unit, integration, or route tests.
-
-Use shared helpers from [tests/support/](../tests/support/) for common route setup, Core-backed row
-factories, and deterministic LLM payloads. Database tests should use the raw
-`core_conn` fixture or the `data_factory` builders, which cover users,
-accounts, statements, transactions, rules, and tags. Route tests that post forms
-or JSON should prefer `csrf_client` or `anonymous_csrf_client`, which inject
-CSRF data automatically. Route authorization tests should prefer the explicit
-`owner_client`, `editor_client`, `viewer_client`, `anonymous_client`,
-`stale_session_client`, and `must_change_password_client` fixtures instead of
-manually creating Flask sessions.
-
-LLM and other integration tests must not call real services. Use helpers from
-[tests/support/llm.py](../tests/support/llm.py) or inject a fake client/request function so the global
-network guard can keep the suite hermetic.
-
-HTML route tests should prefer parser-backed helpers from [tests/support/html.py](../tests/support/html.py).
-Use `assert_visible_text`, `assert_has_element`, `assert_link`, `assert_form`,
-`assert_input`, and `assert_option` for page semantics instead of broad
-`response.data` byte checks. Raw markup checks should be reserved for asset
-fingerprints or cases where the exact serialized HTML is the behavior.
-
-See [tests/README.md](../tests/README.md) for more detail.
+See [tests/README.md](../tests/README.md) for authoring conventions and shared
+helpers, and [functional coverage](test-coverage.md) for representative evidence
+and limitations. This page owns execution guidance rather than duplicating those
+references.

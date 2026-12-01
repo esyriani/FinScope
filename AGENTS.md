@@ -230,6 +230,14 @@ installation commands and platform-specific variants.
 
 Testing expectations:
 
+- Follow the templates and test-writing conventions in `tests/README.md`.
+  Every Python test needs a descriptive name and concise behavior docstring;
+  JavaScript tests need descriptive scenario names. Expand documentation only
+  for non-obvious rationale or assumptions, and prefer executable assertions
+  over duplicated prose. Preserve existing conventions and the lowest useful layer.
+- Update `docs/test-coverage.md` when materially new behaviors are introduced,
+  modified, or removed. Incidental test refactoring needs no coverage-document
+  update unless its references become invalid.
 - Add or update tests when behavior, schema, security, financial calculations,
   imports, route contracts, or edge cases change.
 - Do not add new test cases for trivial work: copy-only changes, pure CSS

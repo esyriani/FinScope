@@ -377,7 +377,13 @@ def test_medium_confidence_rule_confirmed_by_history(core_conn):
 
 
 def test_medium_confidence_rule_contradicted_by_history_requires_review(core_conn):
-    """Verify useful but conflicting evidence keeps the transaction reviewable."""
+    """Verify conflicting rule/history evidence proposes history while requiring review.
+
+    Rationale:
+        A useful historical match can replace a medium-confidence rule's
+        category without silently approving the disagreement. Clearing rule
+        attribution avoids claiming that the rejected rule chose the result.
+    """
     rule_id = insert_rule(core_conn, "MARKET", "Food")
     insert_historical_transaction(core_conn, "Market Lane", 30.00, "Utilities")
 

@@ -125,11 +125,22 @@ def rows_by_label(rows):
         ("categorized", 260.00, 1000.00, 740.00, 4),
         ("all", 335.67, 1143.45, 807.78, 8),
     ],
+    ids=["categorized-only", "all-classifications"],
 )
 def test_dashboard_and_reports_apply_same_classification_scope(
     app, core_conn, quick_view, expected_spending, expected_income, expected_net, expected_count
 ):
-    """Keep headline and monthly cash flow aligned for identical classification scopes."""
+    """Keep headline and monthly cash flow aligned for identical classification scopes.
+
+    Rationale:
+        Switching views must not change the financial meaning of Categorized
+        versus All. Explicit expected totals guard against both pages sharing
+        the same mistake; monthly series must reconcile with the same scope.
+        Data quality still counts all active reportable rows needing attention.
+
+    Reference:
+        docs/user-guide.md, Dashboard classification scope.
+    """
     seed_reporting_data(core_conn)
     for index, (tx_date, amount, category, needs_review, transaction_kind) in enumerate(
         [
@@ -210,9 +221,16 @@ def test_dashboard_and_reports_apply_same_classification_scope(
             },
         ),
     ],
+    ids=["refund-offset-and-ignored-rows", "income-only-excludes-payments"],
 )
-def test_dashboard_financial_calculations_table_driven(app, core_conn, rows, expected):
-    """Verify dashboard totals classify transaction kinds and ignored rows."""
+def test_dashboard_and_reports_exclude_payments_and_offset_refunds(app, core_conn, rows, expected):
+    """Verify payments and ignored rows stay out of totals while refunds reduce spending.
+
+    Rationale:
+        The mixed ledger yields spending of 125.55 + 10.10 - 25.10 = 110.55
+        and net cash flow of 2000.00 - 110.55 = 1889.45. The card payment is
+        internal movement, so counting it again would inflate spending.
+    """
     for index, (tx_date, description, amount, category, kind, ignored) in enumerate(rows):
         insert_financial_transaction(
             core_conn,

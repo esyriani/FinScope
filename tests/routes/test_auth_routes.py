@@ -346,7 +346,13 @@ def test_owner_user_management_and_last_owner_guard(owner_client, core_conn):
 
 
 def test_created_user_temporary_password_stays_out_of_client_session(owner_client, monkeypatch):
-    """Verify generated user-creation passwords are displayed from server-side state."""
+    """Verify generated user-creation passwords are displayed once from server-side state.
+
+    Rationale:
+        Flask's signed session cookie is readable by its holder. A temporary
+        password therefore belongs in server-side state, with only an opaque
+        display reference in the session. Reading the modal consumes it.
+    """
     generated_password = "KnownTempPass123!"
     monkeypatch.setattr(auth_service, "generate_temporary_password", lambda length=18: generated_password)
 
@@ -485,8 +491,8 @@ def test_must_change_password_flow(anonymous_client, core_conn):
     assert changed_user["must_change_password"] == 0
 
 
-def test_account_page_updates_display_name_and_password(owner_client, core_conn):
-    """Verify users can manage display name and password from Account."""
+def test_account_page_updates_display_name_and_password(owner_client, anonymous_csrf_client, core_conn):
+    """Verify Account edits persist and only the new password authenticates a fresh client."""
     account_response = owner_client.get("/account")
     assert account_response.status_code == 200
     assert_visible_text(account_response, "owner")
@@ -515,6 +521,22 @@ def test_account_page_updates_display_name_and_password(owner_client, core_conn)
         follow_redirects=True,
     )
     assert_visible_text(password_response, "Password changed.")
+
+    rejected_login = anonymous_csrf_client.post("/login", data={"username": "owner", "password": "OwnerPass123!"})
+
+    assert rejected_login.status_code == 200
+    assert_visible_text(rejected_login, "Invalid username or password.")
+    protected_response = anonymous_csrf_client.get("/account")
+    assert protected_response.status_code == 302
+    assert "/login" in protected_response.headers["Location"]
+
+    accepted_login = anonymous_csrf_client.post("/login", data={"username": "owner", "password": "OwnerPass456!"})
+
+    assert accepted_login.status_code == 302
+    assert accepted_login.headers["Location"].endswith("/")
+    account_after_login = anonymous_csrf_client.get("/account")
+    assert account_after_login.status_code == 200
+    assert_input(account_after_login, name="display_name", value="Eugene")
 
 
 def test_home_greets_user_by_display_name_and_shows_shared_context(owner_client, core_conn):

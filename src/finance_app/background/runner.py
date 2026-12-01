@@ -120,7 +120,9 @@ def submit_background_job(
         _job_sequence += 1
         job["_created_sequence"] = _job_sequence
         _jobs[job_id] = job
+        snapshot = dict(job)
 
+    persist_job_snapshot(snapshot)
     try:
         future = executor_for_queue(queue).submit(run_job, job_id, func, args, kwargs)
     except Exception as exc:
@@ -129,9 +131,6 @@ def submit_background_job(
         raise BackgroundJobSubmissionError(job_id, label, queue, detail) from exc
 
     update_job(job_id, _future=future)
-    with _lock:
-        snapshot = dict(_jobs[job_id])
-    persist_job_snapshot(snapshot)
     return job_id
 
 

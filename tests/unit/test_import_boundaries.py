@@ -1,4 +1,9 @@
-"""Static tests for module import boundaries."""
+"""Static contracts for dependency direction and transaction ownership.
+
+AST import checks and selected source guards protect the layering described in
+docs/architecture.md and AGENTS.md. They complement runtime behavior tests;
+they do not resolve every dynamic import or prove all transaction behavior.
+"""
 
 import ast
 from pathlib import Path
@@ -166,7 +171,12 @@ def test_settings_runtime_readers_use_caller_owned_connections():
 
 
 def test_request_read_paths_do_not_perform_lazy_seed_writes():
-    """Verify request/read helpers do not silently repair seed-owned data."""
+    """Verify request/read helpers do not silently repair seed-owned data.
+
+    Rationale:
+        Initialization owns seeding. Rendering or reading settings must not
+        conceal an invalid database by unexpectedly opening write work.
+    """
     category_repository_source = Path("src/finance_app/modules/categories/repository.py").read_text(encoding="utf-8")
     settings_service_source = Path("src/finance_app/modules/settings/service.py").read_text(encoding="utf-8")
 

@@ -278,7 +278,14 @@ def test_reporting_expressions_preserve_financial_classification_boundaries(
     legacy_category_label,
     expected,
 ):
-    """Verify reporting predicates classify signs, kinds, and legacy category labels."""
+    """Verify reporting predicates use signed kinds and canonical category identity.
+
+    Rationale:
+        Reimbursement credits offset expenses through allocations rather than
+        count as ordinary income. A cached Reimbursement label without its
+        category ID must not activate that semantic behavior. Zero amounts
+        also differ from negative credits at the classification boundary.
+    """
     transaction_id = data_factory.transactions.create(
         description=description,
         amount=Decimal(amount),
@@ -334,7 +341,13 @@ def test_amount_expressions_preserve_income_and_cashflow_signs(
     expected_income,
     expected_cashflow,
 ):
-    """Verify amount expressions preserve the report sign convention."""
+    """Verify amount expressions invert ledger signs for income and cash flow.
+
+    Preconditions:
+        Expenses are positive ledger amounts and credits are negative. These
+        expressions shape amounts after callers select reportable rows;
+        income_amount_expression alone does not decide income eligibility.
+    """
     transaction_id = data_factory.transactions.create(
         description=description,
         amount=Decimal(amount),

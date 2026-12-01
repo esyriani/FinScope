@@ -2,12 +2,20 @@
 
 Exercises SQLAlchemy Core repository helpers when another writer creates the
 same logical row between the helper's preselect and insert attempt.
+The injected cases use the same SQLite connection and do not establish real
+lock contention. The separate real-writer scenario verifies contention through
+independent connections, sharing its assertions with the optional MySQL lane.
 """
 
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, insert, select
+from tests.support.concurrency import (
+    assert_competing_owner_changes,
+    assert_competing_reimbursement_allocations,
+    assert_competing_statement_claims,
+)
 
 from finance_app.core.constants import (
     REIMBURSEMENT_CATEGORY,
@@ -33,6 +41,27 @@ from finance_app.modules.reimbursements.service import (
     ReimbursementAllocationError,
     create_reimbursement_allocation,
 )
+
+
+@pytest.mark.parametrize("operation", ["bootstrap", "handoff"])
+def test_independent_sqlite_owner_changes_preserve_single_authorized_winner(core_conn, operation):
+    """Competing bootstrap or handoff requests cannot displace the committed winner."""
+    core_conn.commit()
+    assert_competing_owner_changes(core_conn.engine, operation)
+
+
+@pytest.mark.parametrize("operation", ["duplicate", "replacement"])
+def test_independent_sqlite_statement_claims_preserve_winning_attempt(core_conn, operation):
+    """A duplicate or stale importer loses after waiting for the winning claim/queue write."""
+    core_conn.commit()
+    assert_competing_statement_claims(core_conn.engine, operation)
+
+
+@pytest.mark.parametrize("shared_balance", ["reimbursement", "expense"])
+def test_independent_sqlite_allocation_writers_serialize_shared_balances(core_conn, shared_balance):
+    """A blocked allocation writer rechecks committed balances before accepting a match."""
+    core_conn.commit()
+    assert_competing_reimbursement_allocations(core_conn.engine, shared_balance)
 
 
 def test_concurrent_merchant_get_or_create_reselects_existing_row(core_conn, monkeypatch):
@@ -147,7 +176,15 @@ def test_concurrent_reimbursement_allocation_rechecks_reimbursement_total_after_
     data_factory,
     monkeypatch,
 ):
-    """Verify racing allocations cannot overdraw the same reimbursement credit."""
+    """Verify allocation totals are rechecked after locking the reimbursement subjects.
+
+    Dependencies:
+        A same-connection hook inserts an 800.00 competing allocation against
+        a 900.00 credit after subject locking. The requested 150.00 must fail
+        against the remaining 100.00. The injected row shares the rejected
+        operation's savepoint, so zero rows remain after rollback; this is not
+        evidence that a separately committed competing allocation is deleted.
+    """
     first_expense_id = data_factory.transactions.create(
         description="Race conference hotel",
         amount=Decimal("800.00"),
@@ -217,7 +254,14 @@ def test_concurrent_reimbursement_allocation_rechecks_expense_total_after_lock(
     data_factory,
     monkeypatch,
 ):
-    """Verify racing allocations cannot over-reimburse the same expense."""
+    """Verify allocation totals are rechecked after locking the expense subjects.
+
+    Dependencies:
+        The same-connection hook allocates 300.00 of a 500.00 expense before
+        the requested 250.00 is validated. Both writes share the savepoint,
+        explaining the zero-row rollback assertion. Independent-connection
+        serialization and lock timing require separate backend validation.
+    """
     expense_id = data_factory.transactions.create(
         description="Race reimbursable hotel",
         amount=Decimal("500.00"),

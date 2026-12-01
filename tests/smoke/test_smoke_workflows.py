@@ -118,7 +118,13 @@ def test_smoke_csv_upload_creates_transaction_visible_in_list(owner_client, core
 def test_smoke_backup_import_restores_transaction_and_persists_processing_history(
     owner_client, core_conn, data_factory
 ):
-    """Export and restore an empty ledger, then safely re-import through a real worker."""
+    """Export a populated ledger, clear it, restore it, and safely skip a duplicate replay.
+
+    Dependencies:
+        Flask clients drive the routes and a process-local worker performs
+        restoration. This proves the application handoff and persisted
+        processing history, without browser file-picker or download behavior.
+    """
     client = csrf_enabled_client(owner_client)
     checking_id = data_factory.account(name="Smoke checking", account_type="checking")
     card_id = data_factory.account(name="Smoke card", account_type="credit_card", paid_from_account_id=checking_id)

@@ -374,7 +374,13 @@ def test_restore_review_transaction_resolves_missing_old_category_id(core_conn):
     ],
 )
 def test_restore_review_transaction_requires_current_review_snapshot(core_conn, guard_update):
-    """Verify undo skips rows whose reviewed state no longer matches the undo snapshot."""
+    """Verify undo skips rows whose reviewed state no longer matches the undo snapshot.
+
+    Rationale:
+        Matching the old transaction ID is insufficient: later changes to the
+        reviewed state must prevent restoration from overwriting newer work.
+        Each parameter changes a persisted snapshot guard independently.
+    """
     tx_id = insert_review_transaction(core_conn, "Metro Grocery", 12.34, f"review-restore-guard-{hash(guard_update)}")
     changes = apply_review_group_transactions(core_conn, "METRO GROCERY", "Food", [], "UNKNOWN")
     change = changes[0]

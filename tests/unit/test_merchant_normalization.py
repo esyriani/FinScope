@@ -56,8 +56,10 @@ from finance_app.modules.merchants.normalization import (
         ("SQUARE *COSMETA", "COSMETA", None),
     ],
 )
-def test_required_cleanup_examples(raw_description, cleaned_key, location_code):
-    """Verify required merchant cleanup examples."""
+def test_merchant_cleanup_removes_statement_artifacts_and_extracts_locations(
+    raw_description, cleaned_key, location_code
+):
+    """Verify statement artifacts are removed while merchant keys and store locations remain."""
     result = clean_merchant_description(raw_description)
 
     assert result.cleaned_key == cleaned_key
