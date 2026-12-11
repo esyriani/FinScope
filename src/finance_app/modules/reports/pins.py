@@ -76,7 +76,7 @@ from finance_app.modules.reports.taxonomy import (
     TaxonomyReportTarget,
     resolve_taxonomy_report_target,
 )
-from finance_app.modules.reports.urls import reports_url
+from finance_app.modules.reports.urls import build_reports_url, reports_url
 from finance_app.modules.settings.runtime import get_setting, get_unknown_category
 
 PINNED_REPORT_LIMIT_KEY = "pinned_report_limit"
@@ -175,7 +175,7 @@ def current_report_pin_context(
 
     return {
         "pin_report_payload": payload,
-        "pin_report_url": url_for("reports.pin_report"),
+        "pin_report_url": build_reports_url("reports.pin_report"),
         "pin_report_is_pinned": existing is not None,
     }
 
@@ -229,7 +229,7 @@ def pin_current_report(user_id: int, payload: Mapping[str, Any]) -> dict[str, An
                 "ok": False,
                 "limit_reached": True,
                 "message": gettext("Pinned report limit reached."),
-                "overview_url": url_for("reports.overview"),
+                "overview_url": build_reports_url("reports.overview"),
                 "settings_url": url_for("settings_page.settings_page"),
             }
 
@@ -301,7 +301,7 @@ def pinned_reports_overview_context() -> dict[str, Any]:
     return {
         "pinned_reports": cards,
         "pinned_report_limit": limit,
-        "pinned_reports_save_url": url_for("reports.save_pinned_reports"),
+        "pinned_reports_save_url": build_reports_url("reports.save_pinned_reports"),
     }
 
 
