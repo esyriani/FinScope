@@ -40,7 +40,7 @@ from finance_app.database.tables import merchants as merchants_table
 from finance_app.database.tables import normalize_name_key
 from finance_app.database.tables import tags as tags_table
 from finance_app.database.tables import transactions as transactions_table
-from finance_app.modules.accounts.repository import normalize_account_name
+from finance_app.modules.accounts.queries import normalize_account_name
 from finance_app.modules.categories.repository import clean_category_name
 from finance_app.modules.merchants.normalization import normalize_merchant
 from finance_app.modules.transactions.exporter import TRANSACTION_BACKUP_COLUMNS

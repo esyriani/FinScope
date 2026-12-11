@@ -26,6 +26,7 @@ from finance_app.core.money import money_to_decimal
 from finance_app.database.engine import db_core_transaction
 from finance_app.database.tables import normalize_name_key
 from finance_app.modules.categories.taxonomy import transaction_tag_names_for_persistence
+from finance_app.modules.reimbursements import queries as reimbursement_queries
 from finance_app.modules.reimbursements import repository as reimbursement_repository
 from finance_app.modules.reimbursements.service import validate_expense_transaction, validate_reimbursement_transaction
 from finance_app.modules.transactions import backup_repository as repository
@@ -224,7 +225,7 @@ def restore_backup_relationships(
     for row in preview.transactions:
         expense_id = target_ids[row["line_number"]]
         if row["reimbursement_expense_completed"] and expense_id in new_ids:
-            subject = reimbursement_repository.get_transaction_allocation_subject(conn, expense_id)
+            subject = reimbursement_queries.get_transaction_allocation_subject(conn, expense_id)
             assert subject is not None
             validate_expense_transaction({**subject, "ignored": 0})
             repository.restore_backup_expense_completion(conn, expense_id)

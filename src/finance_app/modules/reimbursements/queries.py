@@ -15,11 +15,125 @@ from finance_app.core.reimbursement_sql import (
 )
 from finance_app.database.tables import accounts as accounts_table
 from finance_app.database.tables import categories as categories_table
+from finance_app.database.tables import reimbursement_allocations as reimbursement_allocations_table
 from finance_app.database.tables import reimbursement_expense_completions as expense_completions_table
 from finance_app.database.tables import tags as tags_table
 from finance_app.database.tables import transaction_tags as transaction_tags_table
 from finance_app.database.tables import transactions as transactions_table
 from finance_app.modules.reimbursements.constants import REIMBURSABLE_TAG
+
+
+def get_allocation(conn: Any, allocation_id: int) -> dict[str, Any] | None:
+    """Return one reimbursement allocation row by id."""
+    row = (
+        conn.execute(
+            select(
+                reimbursement_allocations_table.c.id,
+                reimbursement_allocations_table.c.reimbursement_transaction_id,
+                reimbursement_allocations_table.c.expense_transaction_id,
+                reimbursement_allocations_table.c.amount,
+            ).where(reimbursement_allocations_table.c.id == allocation_id)
+        )
+        .mappings()
+        .fetchone()
+    )
+    return dict(row) if row is not None else None
+
+
+def get_allocation_pair(
+    conn: Any, reimbursement_transaction_id: int, expense_transaction_id: int
+) -> dict[str, Any] | None:
+    """Return an allocation linking the supplied reimbursement and expense."""
+    row = (
+        conn.execute(
+            select(
+                reimbursement_allocations_table.c.id,
+                reimbursement_allocations_table.c.reimbursement_transaction_id,
+                reimbursement_allocations_table.c.expense_transaction_id,
+                reimbursement_allocations_table.c.amount,
+            ).where(
+                reimbursement_allocations_table.c.reimbursement_transaction_id == reimbursement_transaction_id,
+                reimbursement_allocations_table.c.expense_transaction_id == expense_transaction_id,
+            )
+        )
+        .mappings()
+        .fetchone()
+    )
+    return dict(row) if row is not None else None
+
+
+def transaction_allocation_subjects_statement() -> Any:
+    """Build the transaction subject query shared by reimbursement validators."""
+    return select(
+        transactions_table.c.id,
+        transactions_table.c.tx_date,
+        transactions_table.c.description,
+        transactions_table.c.amount,
+        transactions_table.c.category,
+        transactions_table.c.category_id,
+        transactions_table.c.transaction_kind,
+        transactions_table.c.ignored,
+        categories_table.c.builtin_key.label("category_builtin_key"),
+    ).select_from(
+        transactions_table.outerjoin(
+            categories_table,
+            categories_table.c.id == transactions_table.c.category_id,
+        )
+    )
+
+
+def get_transaction_allocation_subject(conn: Any, transaction_id: int) -> dict[str, Any] | None:
+    """Return transaction fields used by reimbursement allocation validation."""
+    row = (
+        conn.execute(transaction_allocation_subjects_statement().where(transactions_table.c.id == transaction_id))
+        .mappings()
+        .fetchone()
+    )
+    return dict(row) if row is not None else None
+
+
+def sum_allocated_to_reimbursement(
+    conn: Any,
+    reimbursement_transaction_id: int,
+    *,
+    exclude_allocation_id: int | None = None,
+) -> Any:
+    """Return active total amount allocated from one reimbursement credit."""
+    active_allocations = active_reimbursement_allocation_rows()
+    conditions = [active_allocations.c.reimbursement_transaction_id == reimbursement_transaction_id]
+    if exclude_allocation_id is not None:
+        conditions.append(active_allocations.c.id != exclude_allocation_id)
+    return conn.execute(select(func.coalesce(func.sum(active_allocations.c.amount), 0)).where(*conditions)).scalar_one()
+
+
+def sum_allocated_to_expense(
+    conn: Any,
+    expense_transaction_id: int,
+    *,
+    exclude_allocation_id: int | None = None,
+) -> Any:
+    """Return active total reimbursement amount allocated to one expense."""
+    active_allocations = active_reimbursement_allocation_rows()
+    conditions = [active_allocations.c.expense_transaction_id == expense_transaction_id]
+    if exclude_allocation_id is not None:
+        conditions.append(active_allocations.c.id != exclude_allocation_id)
+    return conn.execute(select(func.coalesce(func.sum(active_allocations.c.amount), 0)).where(*conditions)).scalar_one()
+
+
+def get_expense_completion(conn: Any, expense_transaction_id: int) -> dict[str, Any] | None:
+    """Return a completion marker for one reimbursable expense."""
+    row = (
+        conn.execute(
+            select(
+                expense_completions_table.c.id,
+                expense_completions_table.c.expense_transaction_id,
+                expense_completions_table.c.created_at,
+            ).where(expense_completions_table.c.expense_transaction_id == expense_transaction_id)
+        )
+        .mappings()
+        .fetchone()
+    )
+    return dict(row) if row is not None else None
 
 
 def reimbursement_allocation_totals() -> Any:

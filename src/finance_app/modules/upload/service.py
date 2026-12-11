@@ -25,7 +25,8 @@ from finance_app.core.constants import (
 from finance_app.core.query import parse_page
 from finance_app.database.engine import db_core_transaction
 from finance_app.database.tables import normalize_name_key
-from finance_app.modules.accounts.repository import find_account_by_name, get_or_create_account, normalize_account_type
+from finance_app.modules.accounts.queries import find_account_by_name
+from finance_app.modules.accounts.repository import get_or_create_account, normalize_account_type
 from finance_app.modules.categories.categorization import categorize_transactions
 from finance_app.modules.categories.llm_estimation import estimate_llm_categorization_tokens
 from finance_app.modules.categories.repository import get_category_rules
@@ -55,14 +56,14 @@ from finance_app.modules.upload.queries import (
     count_uploaded_statements,
     fetch_upload_accounts,
     fetch_uploaded_statements,
+    statement_by_checksum,
+    statement_import_row,
 )
 from finance_app.modules.upload.repository import (
     create_uploaded_statement,
     new_statement_import_token,
     reset_statement_import_state,
-    statement_by_checksum,
     statement_extension,
-    statement_import_row,
     update_statement_import_state,
 )
 

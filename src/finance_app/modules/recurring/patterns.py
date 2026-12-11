@@ -12,8 +12,8 @@ from finance_app.core.constants import (
 )
 from finance_app.core.money import parse_money_text, rounded_money_float
 from finance_app.database.tables import recurring_patterns as recurring_patterns_table
+from finance_app.modules.merchants.queries import find_merchant_by_id
 from finance_app.modules.merchants.repository import (
-    find_merchant_by_id,
     get_or_create_merchant_for_name,
     merchant_identity_key,
 )

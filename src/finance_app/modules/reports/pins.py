@@ -32,7 +32,7 @@ from finance_app.core.money import format_money_display, rounded_money_float
 from finance_app.core.periods import PERIOD_CUSTOM, get_period_label
 from finance_app.database.engine import db_core_transaction
 from finance_app.database.tables import accounts as accounts_table
-from finance_app.modules.merchants.repository import find_merchant_by_id
+from finance_app.modules.merchants.queries import find_merchant_by_id
 from finance_app.modules.reports.definitions import (
     REPORT_ACCOUNTS,
     REPORT_INCOME,

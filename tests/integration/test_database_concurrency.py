@@ -36,6 +36,7 @@ from finance_app.database.tables import (
     tags as tags_table,
 )
 from finance_app.modules.merchants import repository as merchant_repository
+from finance_app.modules.reimbursements import queries as reimbursement_queries
 from finance_app.modules.reimbursements import repository as reimbursement_repository
 from finance_app.modules.reimbursements.service import (
     ReimbursementAllocationError,
@@ -209,7 +210,7 @@ def test_concurrent_reimbursement_allocation_rechecks_reimbursement_total_after_
         needs_review=0,
     )
     real_lock_subjects = reimbursement_repository.lock_transaction_allocation_subjects
-    real_sum_allocated = reimbursement_repository.sum_allocated_to_reimbursement
+    real_sum_allocated = reimbursement_queries.sum_allocated_to_reimbursement
     injected = {"locked": False, "allocation": False}
 
     def lock_subjects(conn, transaction_ids):
@@ -235,7 +236,7 @@ def test_concurrent_reimbursement_allocation_rechecks_reimbursement_total_after_
 
     monkeypatch.setattr(reimbursement_repository, "lock_transaction_allocation_subjects", lock_subjects)
     monkeypatch.setattr(
-        reimbursement_repository,
+        reimbursement_queries,
         "sum_allocated_to_reimbursement",
         simulate_racing_reimbursement_allocation,
     )
@@ -285,7 +286,7 @@ def test_concurrent_reimbursement_allocation_rechecks_expense_total_after_lock(
         needs_review=0,
     )
     real_lock_subjects = reimbursement_repository.lock_transaction_allocation_subjects
-    real_sum_allocated = reimbursement_repository.sum_allocated_to_expense
+    real_sum_allocated = reimbursement_queries.sum_allocated_to_expense
     injected = {"locked": False, "allocation": False}
 
     def lock_subjects(conn, transaction_ids):
@@ -311,7 +312,7 @@ def test_concurrent_reimbursement_allocation_rechecks_expense_total_after_lock(
 
     monkeypatch.setattr(reimbursement_repository, "lock_transaction_allocation_subjects", lock_subjects)
     monkeypatch.setattr(
-        reimbursement_repository,
+        reimbursement_queries,
         "sum_allocated_to_expense",
         simulate_racing_expense_allocation,
     )

@@ -8,15 +8,12 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, update
 
 from finance_app.core.constants import (
     STATEMENT_IMPORT_STATUS_QUEUED,
     STATEMENT_IMPORT_STATUS_RUNNING,
     STATEMENT_IMPORT_STATUSES,
-)
-from finance_app.database.tables import (
-    statement_types as statement_types_table,
 )
 from finance_app.database.tables import (
     statements as statements_table,
@@ -31,51 +28,6 @@ INACTIVE_STATEMENT_IMPORT_STATUSES = tuple(
     for status in STATEMENT_IMPORT_STATUSES
     if status not in {STATEMENT_IMPORT_STATUS_QUEUED, STATEMENT_IMPORT_STATUS_RUNNING}
 )
-
-
-def statement_import_row(conn: Any, statement_id: int) -> Any:
-    """Return persisted statement data needed to queue import work."""
-    return (
-        conn.execute(
-            select(
-                statements_table.c.id,
-                statements_table.c.account_id,
-                statements_table.c.filename,
-                statements_table.c.extension,
-                statements_table.c.raw_text,
-                statements_table.c.import_status,
-                statements_table.c.interac_direction,
-                statements_table.c.date_order,
-                statement_types_table.c.parser_type,
-                statement_types_table.c.import_mode,
-            )
-            .select_from(
-                statements_table.join(
-                    statement_types_table,
-                    statement_types_table.c.id == statements_table.c.statement_type_id,
-                )
-            )
-            .where(statements_table.c.id == statement_id)
-        )
-        .mappings()
-        .fetchone()
-    )
-
-
-def statement_by_checksum(conn: Any, checksum: str) -> Any:
-    """Return an uploaded statement row by checksum for duplicate detection."""
-    return (
-        conn.execute(
-            select(
-                statements_table.c.id,
-                statements_table.c.filename,
-                statements_table.c.uploaded_at,
-                statements_table.c.import_status,
-            ).where(statements_table.c.checksum == checksum)
-        )
-        .mappings()
-        .fetchone()
-    )
 
 
 def create_uploaded_statement(

@@ -15,7 +15,7 @@ from finance_app.database.engine import db_core_transaction
 from finance_app.modules.accounts.queries import list_account_options
 from finance_app.modules.categories.service import get_category_options
 from finance_app.modules.categories.taxonomy import get_tag_option_rows
-from finance_app.modules.merchants.repository import find_merchant_by_id
+from finance_app.modules.merchants.queries import find_merchant_by_id
 from finance_app.modules.merchants.service import get_merchant_suggestion_limit
 from finance_app.modules.reports.entities import (
     REPORT_ENTITY_ACCOUNT,

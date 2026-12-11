@@ -31,7 +31,7 @@ from finance_app.database.tables import transactions as transactions_table
 from finance_app.modules.accounts.filters import account_filter_condition
 from finance_app.modules.accounts.queries import list_account_options
 from finance_app.modules.comparison.constants import ANALYSIS_MODE_SPENDING
-from finance_app.modules.merchants.repository import find_merchant_by_id
+from finance_app.modules.merchants.queries import find_merchant_by_id
 from finance_app.modules.merchants.service import get_merchant_suggestion_limit
 from finance_app.modules.settings.runtime import get_int_setting, get_unknown_category
 

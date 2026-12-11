@@ -14,9 +14,9 @@ from finance_app.modules.categories.taxonomy import (
     set_transaction_tags,
 )
 from finance_app.modules.merchants.repository import get_or_create_merchant_for_description
+from finance_app.modules.transactions.queries import get_transaction_for_category_update
 from finance_app.modules.transactions.repository import (
     assign_manual_category,
-    get_transaction_for_category_update,
     mark_transaction_verified,
     set_transaction_ignored,
 )

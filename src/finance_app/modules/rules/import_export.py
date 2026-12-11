@@ -38,20 +38,22 @@ from finance_app.modules.categories.service import clean_category_name, normaliz
 from finance_app.modules.categories.taxonomy import get_rule_tags_by_rule_id, normalize_tag_names
 from finance_app.modules.rules.forms import validate_rule_tags_for_direction
 
-from .repository import (
+from .queries import (
     category_rule_exists,
-    ensure_import_category,
     existing_category_names,
-    insert_imported_rule,
-    remove_imported_categories,
+    find_rule_merchant_id,
     resolve_rule_account_id,
-    resolve_rule_merchant_id,
-    restore_category_rules,
     rule_reference_count,
-    rule_snapshots_equal,
     snapshot_category_rules,
     snapshot_rule_by_id,
     snapshot_transaction_rule_refs,
+)
+from .repository import (
+    ensure_import_category,
+    insert_imported_rule,
+    remove_imported_categories,
+    restore_category_rules,
+    rule_snapshots_equal,
 )
 
 RULE_IMPORT_MODE_ADD = "add"
@@ -348,7 +350,7 @@ def preview_imported_rule(conn: Any, rule: Mapping[str, Any], synthetic_id: int)
     negative merchant id so preview matching mirrors the future stored rule: it
     will not keyword-match unrelated existing transactions.
     """
-    merchant_id = resolve_rule_merchant_id(conn, rule, create=False)
+    merchant_id = find_rule_merchant_id(conn, rule)
     if merchant_id is None and str(rule.get("merchant_name") or "").strip():
         merchant_id = synthetic_id
 

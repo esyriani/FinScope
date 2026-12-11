@@ -25,7 +25,8 @@ from finance_app.database.tables import (
     transactions,
 )
 from finance_app.database.upsert import insert_or_select_unique_row
-from finance_app.modules.accounts.repository import find_account_by_name, get_or_create_account
+from finance_app.modules.accounts.queries import find_account_by_name
+from finance_app.modules.accounts.repository import get_or_create_account
 from finance_app.modules.merchants.repository import get_or_create_merchant_for_name
 from finance_app.modules.transactions.backup_import import PREVIEW_ACTION_EXISTING, BackupAccountPreview
 

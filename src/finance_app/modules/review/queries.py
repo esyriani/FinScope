@@ -20,11 +20,12 @@ from finance_app.database.tables import (
 from finance_app.database.tables import (
     transactions as transactions_table,
 )
-from finance_app.modules.categories.taxonomy import get_rule_tags_by_rule_id
+from finance_app.modules.categories.taxonomy import get_rule_tags_by_rule_id, get_transaction_tags_by_id
 from finance_app.modules.merchants.sql_filters import (
     description_matches_any_candidate,
     merchant_description_candidates,
 )
+from finance_app.modules.review.normalization import review_merchant_key
 
 
 def review_candidate_rows(conn: Any, unknown_category: str, merchant_candidate: object = "") -> Any:
@@ -78,6 +79,22 @@ def review_candidate_rows(conn: Any, unknown_category: str, merchant_candidate: 
         .mappings()
         .fetchall()
     )
+
+
+def review_candidates_with_tags(conn: Any, unknown_category: str, merchant_candidate: object = "") -> tuple[Any, Any]:
+    """Return review candidate rows plus their transaction-tag mapping."""
+    rows = review_candidate_rows(conn, unknown_category, merchant_candidate)
+    transaction_tags = get_transaction_tags_by_id(conn, [row["id"] for row in rows])
+    return rows, transaction_tags
+
+
+def review_group_rows(conn: Any, merchant_key: str, unknown_category: str) -> list[Any]:
+    """Return review candidate rows for one normalized merchant key."""
+    return [
+        row
+        for row in review_candidate_rows(conn, unknown_category, merchant_key)
+        if review_merchant_key(row["description"], conn=conn) == merchant_key
+    ]
 
 
 def find_review_rule(
