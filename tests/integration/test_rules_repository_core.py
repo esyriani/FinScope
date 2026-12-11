@@ -11,17 +11,19 @@ from finance_app.database.tables import (
     transactions as transactions_table,
 )
 from finance_app.modules.categories.repository import resolve_category_id
-from finance_app.modules.rules.repository import (
+from finance_app.modules.rules.queries import (
     category_rule_exists,
-    ensure_import_category,
     existing_category_names,
-    insert_imported_rule,
-    remove_imported_categories,
-    restore_category_rules,
     rule_reference_count,
     snapshot_category_rules,
     snapshot_rule_by_id,
     snapshot_transaction_rule_refs,
+)
+from finance_app.modules.rules.repository import (
+    ensure_import_category,
+    insert_imported_rule,
+    remove_imported_categories,
+    restore_category_rules,
 )
 
 

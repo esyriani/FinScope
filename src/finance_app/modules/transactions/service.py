@@ -92,21 +92,21 @@ from finance_app.modules.transactions.queries import (
     count_transactions,
     fetch_distinct_categories,
     fetch_transactions,
-)
-from finance_app.modules.transactions.repository import (
-    apply_ai_category_update,
-    assign_manual_category,
     get_transaction_for_ai_categorization,
     get_transaction_for_category_update,
     get_transaction_tag_ids,
     get_transactions_for_recategorization,
+    normalized_transaction_ids,
+    transaction_ai_original_state,
+)
+from finance_app.modules.transactions.repository import (
+    apply_ai_category_update,
+    assign_manual_category,
     mark_transaction_verified,
     mark_transactions_for_review,
     mark_transactions_verified,
-    normalized_transaction_ids,
     set_transaction_ignored,
     set_transactions_ignored,
-    transaction_ai_original_state,
     update_recategorized_transaction,
 )
 from finance_app.modules.transactions.urls import transactions_sort_url, transactions_url

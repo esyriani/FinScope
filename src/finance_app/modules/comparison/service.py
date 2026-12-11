@@ -63,7 +63,7 @@ from finance_app.modules.comparison.queries import (
 )
 from finance_app.modules.comparison.urls import build_comparison_url
 from finance_app.modules.merchants.filters import parse_merchant_id, parse_merchant_query
-from finance_app.modules.merchants.repository import find_merchant_by_id
+from finance_app.modules.merchants.queries import find_merchant_by_id
 from finance_app.modules.merchants.service import get_merchant_suggestion_limit
 from finance_app.modules.settings.runtime import get_int_setting, get_unknown_category
 

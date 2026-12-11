@@ -13,8 +13,8 @@ from finance_app.modules.review.presenter import (
     selected_ungroup_keys,
     sort_review_groups,
 )
-from finance_app.modules.review.queries import review_candidate_rows
-from finance_app.modules.review.service import review_group_rows, review_groups
+from finance_app.modules.review.queries import review_candidate_rows, review_group_rows
+from finance_app.modules.review.service import review_groups
 
 
 def seed_review_candidates(conn):

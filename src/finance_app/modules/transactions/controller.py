@@ -1,6 +1,6 @@
 """Flask routes for the transactions feature."""
 
-from flask import Blueprint, Response, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, flash, jsonify, redirect, render_template, request, session
 from flask.typing import ResponseReturnValue
 from flask_login import current_user  # type: ignore[import-untyped]
 
@@ -127,10 +127,10 @@ def update_transaction_category(transaction_id: int) -> ResponseReturnValue:
         result = transactions_service.update_transaction_category_from_form(transaction_id, request.form)
     except ValueError as exc:
         flash(gettext(str(exc)))
-        return redirect(next_url or url_for("transactions.transactions"))
+        return redirect(next_url)
 
     flash(gettext(result["message"], **result.get("params", {})))
-    return redirect(next_url or url_for("transactions.transactions"))
+    return redirect(next_url)
 
 
 @transactions_bp.route("/transactions/<int:transaction_id>/verify", methods=["POST"])
@@ -141,7 +141,7 @@ def verify_transaction(transaction_id: int) -> ResponseReturnValue:
     updated = transactions_service.verify_transaction_by_id(transaction_id)
 
     flash(gettext("Transaction approved." if updated else "Transaction not found."))
-    return redirect(next_url or url_for("transactions.transactions"))
+    return redirect(next_url)
 
 
 @transactions_bp.route("/transactions/<int:transaction_id>/review", methods=["POST"])
@@ -150,7 +150,7 @@ def mark_transaction_for_review(transaction_id: int) -> ResponseReturnValue:
     """Reopen one active transaction after CSRF validation and return to its filtered list."""
     updated = transactions_service.reopen_selected_transactions_for_review([transaction_id])
     flash(gettext("Transaction marked for review." if updated else "Active transaction not found."))
-    return redirect(transactions_redirect_target() or url_for("transactions.transactions"))
+    return redirect(transactions_redirect_target())
 
 
 @transactions_bp.route("/transactions/<int:transaction_id>/ignored", methods=["POST"])
@@ -175,7 +175,7 @@ def batch_transactions() -> ResponseReturnValue:
     next_url = transactions_redirect_target()
     transaction_ids = request.form.getlist("transaction_ids")
     action = request.form.get("batch_action", "").strip()
-    redirect_url = next_url or url_for("transactions.transactions")
+    redirect_url = next_url
 
     if not transaction_ids:
         flash(gettext("Select at least one transaction."))
@@ -262,7 +262,7 @@ def suggest_transaction_category(transaction_id: int) -> ResponseReturnValue:
     next_url = transactions_redirect_target()
     if not ai_token_estimate_confirmed(request.form):
         flash(gettext(AI_TOKEN_ESTIMATE_REQUIRED_MESSAGE))
-        return redirect(next_url or url_for("transactions.transactions"))
+        return redirect(next_url)
 
     result = transactions_service.suggest_transaction_ai_category(transaction_id)
     display_result = dict(result)
@@ -280,7 +280,7 @@ def suggest_transaction_category(transaction_id: int) -> ResponseReturnValue:
             }
         )
     flash(gettext(result.get("message") or "AI categorization completed."))
-    return redirect(next_url or url_for("transactions.transactions"))
+    return redirect(next_url)
 
 
 @transactions_bp.route("/transactions/<int:transaction_id>/ai-suggestion", methods=["POST"])
@@ -303,7 +303,7 @@ def apply_transaction_ai_suggestion(transaction_id: int) -> ResponseReturnValue:
             )
         except ValueError as exc:
             flash(gettext(str(exc)))
-            return redirect(next_url or url_for("transactions.transactions"))
+            return redirect(next_url)
 
     suggestion_reference = session.get(TRANSACTION_AI_SUGGESTION_REFERENCE)
     result = transactions_service.apply_transaction_ai_suggestion(
@@ -317,7 +317,7 @@ def apply_transaction_ai_suggestion(transaction_id: int) -> ResponseReturnValue:
     if result.get("updated") or result.get("expired"):
         pop_transaction_ai_suggestion(session.pop(TRANSACTION_AI_SUGGESTION_REFERENCE, None))
     flash(gettext(result.get("message") or "AI suggestion cannot be applied."))
-    return redirect(next_url or url_for("transactions.transactions"))
+    return redirect(next_url)
 
 
 def discard_transaction_ai_payload_references() -> None:

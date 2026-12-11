@@ -195,7 +195,7 @@ def update_reimbursement_allocation_amount(
     """
     normalized_allocation_id = positive_int(allocation_id, "match id")
     with db_core_transaction(conn) as active_conn:
-        allocation = repository.get_allocation(active_conn, normalized_allocation_id)
+        allocation = queries.get_allocation(active_conn, normalized_allocation_id)
         if allocation is None:
             raise ReimbursementAllocationError("Reimbursement match was not found.")
 
@@ -299,7 +299,7 @@ def _save_reimbursement_allocation(
     validate_reimbursement_transaction(reimbursement)
     validate_expense_transaction(expense)
 
-    if allocation_id is None and repository.get_allocation_pair(
+    if allocation_id is None and queries.get_allocation_pair(
         conn,
         normalized_reimbursement_id,
         normalized_expense_id,
@@ -307,14 +307,14 @@ def _save_reimbursement_allocation(
         raise ReimbursementAllocationError("Those transactions are already matched.")
 
     reimbursement_allocated_before = money_to_decimal(
-        repository.sum_allocated_to_reimbursement(
+        queries.sum_allocated_to_reimbursement(
             conn,
             normalized_reimbursement_id,
             exclude_allocation_id=allocation_id,
         )
     )
     expense_allocated_before = money_to_decimal(
-        repository.sum_allocated_to_expense(
+        queries.sum_allocated_to_expense(
             conn,
             normalized_expense_id,
             exclude_allocation_id=allocation_id,
@@ -339,9 +339,9 @@ def _save_reimbursement_allocation(
         repository.update_allocation_amount(conn, allocation_id, normalized_amount)
 
     reimbursement_allocated = money_to_decimal(
-        repository.sum_allocated_to_reimbursement(conn, normalized_reimbursement_id)
+        queries.sum_allocated_to_reimbursement(conn, normalized_reimbursement_id)
     )
-    expense_allocated = money_to_decimal(repository.sum_allocated_to_expense(conn, normalized_expense_id))
+    expense_allocated = money_to_decimal(queries.sum_allocated_to_expense(conn, normalized_expense_id))
 
     return ReimbursementAllocationResult(
         id=allocation_id,
@@ -357,7 +357,7 @@ def _save_reimbursement_allocation(
 
 def require_transaction(conn: Any, transaction_id: int, label: str) -> dict[str, Any]:
     """Return a transaction allocation subject or raise a domain error."""
-    transaction = repository.get_transaction_allocation_subject(conn, transaction_id)
+    transaction = queries.get_transaction_allocation_subject(conn, transaction_id)
     if transaction is None:
         raise ReimbursementAllocationError(f"{label} was not found.")
     return transaction

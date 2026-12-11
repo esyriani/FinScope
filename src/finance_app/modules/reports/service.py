@@ -6,8 +6,6 @@ and returns presenter-shaped contexts for report pages and downloads.
 
 from typing import Any
 
-from flask import url_for
-
 from finance_app.core.analytics import (
     QUICK_VIEW_CATEGORIZED,
     REPORT_BASIS_OPTIONS,
@@ -69,7 +67,7 @@ from finance_app.modules.reports.taxonomy import (
     TAXONOMY_TARGET_CATEGORY,
 )
 from finance_app.modules.reports.taxonomy_detail_presenter import build_reports_taxonomy_detail_view
-from finance_app.modules.reports.urls import reports_url
+from finance_app.modules.reports.urls import build_reports_url, reports_url
 
 
 def build_reports_context(section_key: str, args: Any) -> dict[str, Any]:
@@ -420,7 +418,7 @@ def reports_filter_context(
             merchant_filter_label,
         ),
         "merchant_suggestion_limit": query_data.merchant_suggestion_limit,
-        "reports_clear_url": url_for(clear_endpoint, **(clear_route_values or {})),
+        "reports_clear_url": build_reports_url(clear_endpoint, route_values=clear_route_values),
         "reports_export_csv_url": (
             reports_url(args, endpoint=export_csv_endpoint, route_values=export_route_values)
             if export_csv_endpoint

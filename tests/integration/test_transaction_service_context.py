@@ -28,7 +28,7 @@ from finance_app.modules.categories.taxonomy import (
 )
 from finance_app.modules.merchants.repository import get_or_create_merchant_for_description
 from finance_app.modules.transactions import service as transactions_service
-from finance_app.modules.transactions.repository import (
+from finance_app.modules.transactions.queries import (
     get_transaction_for_ai_categorization,
     get_transaction_tag_ids,
     transaction_ai_original_state,

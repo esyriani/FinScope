@@ -10,10 +10,10 @@ from finance_app.core.config import settings
 from finance_app.database.engine import db_core_transaction
 from finance_app.modules.merchants.queries import (
     fetch_merchant_suggestions,
+    find_merchant_by_id,
     merchant_suggestion_payload,
     normalize_suggestion_query,
 )
-from finance_app.modules.merchants.repository import find_merchant_by_id
 from finance_app.modules.settings.runtime import get_int_setting
 
 MAX_MERCHANT_SUGGESTION_LIMIT = 20
